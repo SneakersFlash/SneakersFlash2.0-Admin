@@ -87,6 +87,8 @@ export interface OrderPointsTransaction {
   createdAt: string;
 }
 
+export type OrderChannel = 'ads' | 'kol' | 'organik';
+
 // ─── Main Order entity ────────────────────────────────────────────────────────
 
 export interface Order {
@@ -94,6 +96,14 @@ export interface Order {
   orderNumber: string;
   status: OrderStatus;
   storefront?: 'SF' | 'TS' | null;
+  // Sumber pesanan dari UTM klik terakhir (tercatat sejak 8 Okt 2026).
+  channel?: OrderChannel;
+  utm?: {
+    source: string | null;
+    medium: string | null;
+    campaign: string | null;
+    content: string | null;
+  };
   paymentMethod: PaymentMethod;
   paymentStatus?: string | null;
   paymentExpiresAt?: string | null;
@@ -159,6 +169,7 @@ export interface OrderQueryParams {
   sortOrder?: 'asc' | 'desc';
   dateFrom?: string; // "YYYY-MM-DD", hari kalender WIB
   dateTo?: string;
+  channel?: OrderChannel;
 }
 
 // ─── Meta ─────────────────────────────────────────────────────────────────────

@@ -2,6 +2,7 @@
 import api from '@/lib/api';
 import type {
   Order,
+  OrderChannel,
   OrderMeta,
   OrderQueryParams,
   UpdateOrderStatusPayload,
@@ -48,6 +49,7 @@ export interface ExportOrdersParams {
   search?:   string;
   dateFrom?: string; // "YYYY-MM-DD"
   dateTo?:   string; // "YYYY-MM-DD"
+  channel?:  OrderChannel;
 }
 
 // Shape tracking manifest dari RajaOngkir (sudah dinormalisasi backend)
@@ -158,7 +160,7 @@ const OrdersService = {
 
   /**
    * Export orders ke CSV dan trigger download otomatis di browser.
-   * Filter: status, search, dateFrom, dateTo.
+   * Filter: status, search, dateFrom, dateTo, channel.
    */
   async exportOrders(params: ExportOrdersParams = {}): Promise<void> {
     const response = await api.get('/orders/admin/export', {

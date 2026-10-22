@@ -18,7 +18,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { ORDER_STATUS_CONFIG } from '@/lib/constants';
-import type { Order, OrderStatus } from '@/types/order.types';
+import type { Order, OrderChannel, OrderStatus } from '@/types/order.types';
 import OrderDetailModal from '@/components/module/order/OrderDetailModal';
 import PlatformBadge from '@/components/shared/PlatformBadge';
 import DateRangeFilter, {
@@ -38,6 +38,21 @@ const STATUS_OPTIONS: { value: OrderStatus | 'ALL'; label: string }[] = [
   { value: 'returned',        label: 'Dikembalikan' },
 ];
 
+// Sumber pesanan dari UTM klik terakhir. Order sebelum 8 Okt 2026 belum
+// punya UTM, jadi ikut terbaca Organik.
+const CHANNEL_OPTIONS: { value: OrderChannel | 'ALL'; label: string }[] = [
+  { value: 'ALL',     label: 'Semua Sumber' },
+  { value: 'ads',     label: 'Ads' },
+  { value: 'kol',     label: 'KOL' },
+  { value: 'organik', label: 'Organik' },
+];
+
+const CHANNEL_BADGE: Record<OrderChannel, { label: string; className: string }> = {
+  ads:     { label: 'Ads',     className: 'bg-amber-100 text-amber-800' },
+  kol:     { label: 'KOL',     className: 'bg-pink-100 text-pink-700' },
+  organik: { label: 'Organik', className: 'bg-gray-100 text-gray-600' },
+};
+
 export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   // FIX: pakai OrderAdminMeta agar meta.lastPage tersedia (backend kirim lastPage, bukan totalPages)
@@ -54,6 +69,7 @@ export default function OrdersPage() {
 
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<OrderStatus | 'ALL'>('ALL');
+  const [channel, setChannel] = useState<OrderChannel | 'ALL'>('ALL');
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
@@ -88,6 +104,7 @@ export default function OrdersPage() {
         search: debouncedSearch || undefined,
         dateFrom,
         dateTo,
+        channel: channel === 'ALL' ? undefined : channel,
       });
       setOrders(res.data);
       // FIX: backend kirim res.meta langsung dengan field yang benar (lastPage, dll)
@@ -105,7 +122,7 @@ export default function OrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, status, debouncedSearch, dateFrom, dateTo]);
+  }, [page, status, debouncedSearch, dateFrom, dateTo, channel]);
 
   useEffect(() => {
     fetchOrders();
@@ -132,6 +149,7 @@ export default function OrdersPage() {
         search:   debouncedSearch || undefined,
         dateFrom,
         dateTo,
+        channel:  channel !== 'ALL' ? channel : undefined,
       });
       toast.success('File CSV berhasil diunduh!');
     } catch (error) {
@@ -245,17 +263,35 @@ export default function OrdersPage() {
             </div>
           </div>
 
-          {/* Row 2: Filter tanggal + Export */}
+          {/* Row 2: Filter tanggal + sumber + Export */}
           <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3 border-t border-gray-100 pt-3">
-            <DateRangeFilter
-              preset={datePreset}
-              range={dateRange}
-              onChange={(preset, range) => {
-                setDatePreset(preset);
-                setDateRange(range);
-                setPage(1);
-              }}
-            />
+            <div className="flex flex-col gap-3">
+              <DateRangeFilter
+                preset={datePreset}
+                range={dateRange}
+                onChange={(preset, range) => {
+                  setDatePreset(preset);
+                  setDateRange(range);
+                  setPage(1);
+                }}
+              />
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-medium text-gray-500 mr-1">Sumber:</span>
+                {CHANNEL_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    onClick={() => { setChannel(opt.value); setPage(1); }}
+                    className={`h-7 px-3 rounded-full text-xs font-medium border transition-colors ${
+                      channel === opt.value
+                        ? 'bg-indigo-600 border-indigo-600 text-white'
+                        : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <Button
               variant="outline"
               size="sm"
@@ -267,7 +303,8 @@ export default function OrdersPage() {
                 ? <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Mengekspor...</>
                 : <><Download className="w-3.5 h-3.5 mr-1.5" /> Export CSV
                     {(dateFrom || dateTo) && ` · ${formatRangeLabel({ from: dateFrom ?? '', to: dateTo ?? '' })}`}
-                    {status !== 'ALL' ? ` (${status})` : ''}</>
+                    {status !== 'ALL' ? ` (${status})` : ''}
+                    {channel !== 'ALL' ? ` · ${CHANNEL_BADGE[channel].label}` : ''}</>
               }
             </Button>
           </div>
@@ -284,15 +321,16 @@ export default function OrdersPage() {
                 <th className="px-6 py-4 font-medium">Pelanggan</th>
                 <th className="px-6 py-4 font-medium">Total Harga</th>
                 <th className="px-6 py-4 font-medium text-center">Platform</th>
+                <th className="px-6 py-4 font-medium text-center">Sumber</th>
                 <th className="px-6 py-4 font-medium text-center">Status</th>
                 <th className="px-6 py-4 font-medium text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {loading ? (
-                <tr><td colSpan={6} className="px-6 py-8 text-center text-gray-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2"/> Memuat pesanan...</td></tr>
+                <tr><td colSpan={7} className="px-6 py-8 text-center text-gray-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2"/> Memuat pesanan...</td></tr>
               ) : orders.length === 0 ? (
-                <tr><td colSpan={6} className="px-6 py-8 text-center text-gray-500">Tidak ada pesanan ditemukan.</td></tr>
+                <tr><td colSpan={7} className="px-6 py-8 text-center text-gray-500">Tidak ada pesanan ditemukan.</td></tr>
               ) : (
                 orders.map((order) => {
                   const statusConf = ORDER_STATUS_CONFIG[order.status as OrderStatus];
@@ -313,6 +351,18 @@ export default function OrdersPage() {
                       </td>
                       <td className="px-6 py-4 text-center">
                         <PlatformBadge platform={order.storefront} />
+                      </td>
+                      <td className="px-6 py-4 text-center">
+                        {(() => {
+                          const ch = CHANNEL_BADGE[order.channel ?? 'organik'];
+                          const detail = [order.utm?.source, order.utm?.campaign].filter(Boolean).join(' · ');
+                          return (
+                            <div className="space-y-1" title={detail || undefined}>
+                              <Badge variant="outline" className={`${ch.className} border-none`}>{ch.label}</Badge>
+                              {detail && <div className="text-[11px] text-gray-400 max-w-[140px] mx-auto truncate">{detail}</div>}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="px-6 py-4 text-center">
                         <Badge variant="outline" className={`${statusConf?.bgColor || 'bg-gray-100'} ${statusConf?.color || 'text-gray-700'} border-none`}>
