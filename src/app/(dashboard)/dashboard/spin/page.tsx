@@ -53,6 +53,7 @@ function unduhCsv(baris: SpinCode[]) {
     ['Nama', (c) => c.user?.name ?? ''],
     ['Email', (c) => c.user?.email ?? ''],
     ['WhatsApp', (c) => c.user?.phone ?? ''],
+    ['Ikut order', (c) => (c.order && c.order.status !== 'cancelled' ? c.order.orderNumber : '')],
     ['Diserahkan', (c) => (c.fulfilledAt ? waktu(c.fulfilledAt) : '')],
     ['Catatan', (c) => c.adminNote],
   ];
@@ -196,7 +197,7 @@ export default function MasterSpinPage() {
           <h1 className="text-2xl font-bold tracking-tight">Master Spin · ONE MORE THING</h1>
           <p className="text-sm text-muted-foreground">
             sneakersflash.com/one-more-thing. Pembeli wajib login, satu kode = satu kali spin. Hadiah diundi dari
-            sisa stok di bawah; Flash Point langsung masuk saldo, hadiah barang diserahkan lewat CS.
+            sisa stok di bawah; Flash Point langsung masuk saldo; hadiah barang otomatis ikut gratis di checkout berikutnya (catatan BONUS muncul di detail order).
           </p>
         </div>
         <div className="flex gap-2">
@@ -336,7 +337,11 @@ export default function MasterSpinPage() {
                     )}
                     {c.status === 'USED' && c.outcome !== 'already_won' && !c.pointValue && (
                       <div className={cn('text-xs', c.fulfilledAt ? 'text-emerald-700' : 'text-amber-700')}>
-                        {c.fulfilledAt ? `Diserahkan ${waktu(c.fulfilledAt)}` : 'Belum diserahkan'}
+                        {c.fulfilledAt
+                          ? `Diserahkan ${waktu(c.fulfilledAt)}`
+                          : c.order && c.order.status !== 'cancelled'
+                            ? `Ikut order #${c.order.orderNumber} (${c.order.status})`
+                            : 'Menunggu checkout berikutnya'}
                       </div>
                     )}
                   </td>

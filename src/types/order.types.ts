@@ -108,6 +108,8 @@ export interface Order {
   paymentStatus?: string | null;
   paymentExpiresAt?: string | null;
   cancellationReason?: string | null;
+  /** Hadiah barang spin ONE MORE THING yang wajib ikut dikemas (catatan gudang). */
+  bonusNote?: string | null;
   cancellationSource?: string | null;
   cancelledAt?: string | null;
   voucherCode?: string | null;

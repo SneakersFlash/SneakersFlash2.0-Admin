@@ -338,6 +338,9 @@ export default function OrdersPage() {
                     <tr key={order.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="px-6 py-4 space-y-1">
                         <div className="font-bold text-gray-900 font-mono">#{order.orderNumber || order.id}</div>
+                        {order.bonusNote && (
+                          <span title={order.bonusNote} className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">🎁 Ada bonus gratis</span>
+                        )}
                         <div className="text-xs text-gray-500 flex items-center">
                           <CalendarDays className="w-3 h-3 mr-1" />
                           {new Date(order.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}

@@ -730,6 +730,14 @@ export default function OrderDetailModal({ order, isOpen, onClose, onRefresh }: 
             </div>
           </div>
 
+          {/* Bonus hadiah spin — wajib ikut dikemas */}
+          {order.bonusNote && (
+            <div className="rounded-lg border-2 border-amber-400 bg-amber-50 p-3">
+              <h4 className="mb-1 flex items-center text-sm font-bold text-amber-900"><Package className="mr-2 h-4 w-4" /> BONUS GRATIS — sertakan di paket</h4>
+              <p className="text-sm text-amber-900">{order.bonusNote}</p>
+            </div>
+          )}
+
           {/* Rincian Item */}
           <div>
             <h4 className="text-sm font-bold text-gray-900 mb-2 flex items-center"><Package className="w-4 h-4 mr-2"/> Rincian Barang</h4>

@@ -56,6 +56,8 @@ export type SpinCode = {
   fulfilledAt: string | null;
   adminNote: string | null;
   user: { id: string; name: string | null; email: string; phone: string | null } | null;
+  /** Order tempat hadiah barang ikut dikirim. Batal = hadiah menunggu order berikutnya. */
+  order: { id: string; orderNumber: string; status: string } | null;
 };
 
 /** Master Spin ONE MORE THING — backend: /admin/spin. */
