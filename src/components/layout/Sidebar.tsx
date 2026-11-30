@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Package, Tag, ShoppingCart, CreditCard,
   Truck, Ticket, Warehouse, Megaphone, Bell, Users, LogOut,
   ChevronRight, X, Handshake, Image as ImageIcon, LogsIcon,
-  Siren, Newspaper, Printer, Gamepad2, TrendingDown, Link2, ChartColumn, Medal
+  Siren, Newspaper, Printer, Gamepad2, TrendingDown, Link2, ChartColumn, Medal, Disc3
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
@@ -42,7 +42,8 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   'trending-down':    TrendingDown,
   'link':             Link2,
   'chart-column':     ChartColumn,
-  'medal':            Medal
+  'medal':            Medal,
+  'disc':             Disc3
 };
 
 // ─── Props ────────────────────────────────────────────────────────────────────
