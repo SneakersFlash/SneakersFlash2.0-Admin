@@ -110,6 +110,8 @@ export interface Order {
   cancellationReason?: string | null;
   /** Hadiah barang spin ONE MORE THING yang wajib ikut dikemas (catatan gudang). */
   bonusNote?: string | null;
+  /** Hadiah spin yang ikut dikirim gratis, ditampilkan di rincian barang. */
+  bonusItems?: { code: string; rewardKey: string; label: string; quantity: number; price: number }[];
   cancellationSource?: string | null;
   cancelledAt?: string | null;
   voucherCode?: string | null;
