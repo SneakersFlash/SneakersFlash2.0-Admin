@@ -9,9 +9,27 @@ export type SpinPrize = {
   type: 'FLASH_POINT' | 'PHYSICAL' | null;
   pointValue: number | null;
   stock: number;
+  weight: number;
+  isGimmick: boolean;
+  forceNextWin: boolean;
+  winnableFrom: string | null;
+  winnableUntil: string | null;
   isActive: boolean;
+  /** Sudah dimenangkan (hadiah nyata). */
   awarded: number;
+  /** Roda berhenti di sini saat hadiahnya pajangan (pembeli tidak dapat apa-apa). */
+  missed: number;
 };
+
+export type UpdateSpinPrizePayload = Partial<{
+  stock: number;
+  weight: number;
+  isActive: boolean;
+  isGimmick: boolean;
+  forceNextWin: boolean;
+  winnableFrom: string | null;
+  winnableUntil: string | null;
+}>;
 
 export type SpinOverview = {
   campaign: {
@@ -32,6 +50,7 @@ export type SpinCode = {
   reservedAt: string | null;
   usedAt: string | null;
   rewardKey: string | null;
+  outcome: 'won' | 'already_won' | null;
   label: string | null;
   pointValue: number | null;
   fulfilledAt: string | null;
@@ -49,7 +68,7 @@ export const spinService = {
     const { data } = await api.get<SpinCode[]>('/admin/spin/codes');
     return data;
   },
-  async updatePrize(id: string, body: { stock?: number; isActive?: boolean }) {
+  async updatePrize(id: string, body: UpdateSpinPrizePayload) {
     await api.patch(`/admin/spin/prizes/${id}`, body);
   },
   async updateCampaign(body: { isActive?: boolean; startsAt?: string | null; endsAt?: string | null }) {

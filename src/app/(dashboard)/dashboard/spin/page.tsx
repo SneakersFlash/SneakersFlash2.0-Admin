@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  RefreshCw, Disc3, Ticket, CheckCircle2, Coins, Search, Download, Upload, Save, PackageCheck,
+  RefreshCw, Loader2, Disc3, Ticket, CheckCircle2, Coins, Search, Download, Upload, Save, PackageCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -10,12 +10,13 @@ import { getErrorMessage } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import {
-  spinService, type SpinCode, type SpinCodeStatus, type SpinOverview,
+  spinService, type SpinCode, type SpinCodeStatus, type SpinOverview, type SpinPrize, type UpdateSpinPrizePayload,
 } from '@/services/spin.service';
 
 const SEMUA = '__semua__';
@@ -48,7 +49,7 @@ function unduhCsv(baris: SpinCode[]) {
     ['Kode', (c) => c.code],
     ['Status', (c) => STATUS[c.status].label],
     ['Waktu spin (WIB)', (c) => waktu(c.usedAt)],
-    ['Hadiah', (c) => c.label],
+    ['Hadiah', (c) => (c.outcome === 'already_won' ? `${c.label} (pajangan, tanpa hadiah)` : c.label)],
     ['Nama', (c) => c.user?.name ?? ''],
     ['Email', (c) => c.user?.email ?? ''],
     ['WhatsApp', (c) => c.user?.phone ?? ''],
@@ -69,7 +70,6 @@ export default function MasterSpinPage() {
   const [ov, setOv] = useState<SpinOverview | null>(null);
   const [kode, setKode] = useState<SpinCode[]>([]);
   const [memuat, setMemuat] = useState(true);
-  const [stokEdit, setStokEdit] = useState<Record<string, string>>({});
   const [menyimpan, setMenyimpan] = useState<string | null>(null);
   const [mulai, setMulai] = useState('');
   const [selesai, setSelesai] = useState('');
@@ -83,7 +83,6 @@ export default function MasterSpinPage() {
       const [o, k] = await Promise.all([spinService.overview(), spinService.codes()]);
       setOv(o);
       setKode(k);
-      setStokEdit(Object.fromEntries(o.prizes.map((p) => [p.id, String(p.stock)])));
       setMulai(keInputWib(o.campaign?.startsAt ?? null));
       setSelesai(keInputWib(o.campaign?.endsAt ?? null));
     } catch (err) {
@@ -102,8 +101,18 @@ export default function MasterSpinPage() {
     const sisa = prizes.filter((p) => p.isActive).reduce((s, p) => s + p.stock, 0);
     const fpKeluar = prizes.reduce((s, p) => s + (p.pointValue ?? 0) * p.awarded, 0);
     const fpSisa = prizes.filter((p) => p.isActive).reduce((s, p) => s + (p.pointValue ?? 0) * p.stock, 0);
-    const barangBelum = kode.filter((c) => c.status === 'USED' && !c.pointValue && !c.fulfilledAt).length;
-    return { sisa, fpKeluar, fpSisa, barangBelum };
+    const barangBelum = kode.filter((c) => c.status === 'USED' && c.outcome !== 'already_won' && !c.pointValue && !c.fulfilledAt).length;
+    // Sama dengan undian di server: hadiah nyata yang masih bisa menang + pajangan.
+    const now = Date.now();
+    const bisaMenang = (p: SpinPrize) =>
+      !p.isGimmick && p.stock > 0 &&
+      (!p.winnableFrom || now >= new Date(p.winnableFrom).getTime()) &&
+      (!p.winnableUntil || now < new Date(p.winnableUntil).getTime());
+    const ikut = (p: SpinPrize) => p.isActive && p.weight > 0 && (p.isGimmick || bisaMenang(p));
+    const totalBobot = prizes.filter(ikut).reduce((s, p) => s + p.weight, 0);
+    const adaNyata = prizes.some((p) => p.isActive && bisaMenang(p));
+    const peluang = (p: SpinPrize) => (ikut(p) && totalBobot ? (p.weight / totalBobot) * 100 : 0);
+    return { sisa, fpKeluar, fpSisa, barangBelum, bisaMenang, peluang, adaNyata };
   }, [ov, kode]);
 
   const baris = useMemo(() => {
@@ -114,28 +123,16 @@ export default function MasterSpinPage() {
     );
   }, [kode, cari, status]);
 
-  async function simpanStok(id: string) {
-    const n = Number(stokEdit[id]);
-    if (!Number.isInteger(n) || n < 0) {
-      toast.error('Stok harus bilangan bulat ≥ 0');
+  async function simpanHadiah(id: string, payload: UpdateSpinPrizePayload) {
+    const angka = [payload.stock, payload.weight].filter((v) => v !== undefined);
+    if (angka.some((n) => !Number.isInteger(n) || (n as number) < 0)) {
+      toast.error('Bobot & stok harus bilangan bulat ≥ 0');
       return;
     }
     setMenyimpan(id);
     try {
-      await spinService.updatePrize(id, { stock: n });
-      toast.success('Stok disimpan');
-      await muat();
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-    } finally {
-      setMenyimpan(null);
-    }
-  }
-
-  async function ubahHadiahAktif(id: string, isActive: boolean) {
-    setMenyimpan(id);
-    try {
-      await spinService.updatePrize(id, { isActive });
+      await spinService.updatePrize(id, payload);
+      toast.success('Pengaturan hadiah tersimpan');
       await muat();
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -259,54 +256,33 @@ export default function MasterSpinPage() {
         </div>
       </section>
 
-      {/* ── Stok hadiah ── */}
-      <section className="rounded-xl border bg-card">
-        <div className="border-b p-4">
-          <h2 className="font-semibold">Stok hadiah</h2>
+      {/* ── Pengaturan hadiah (sama seperti Merdeka Game) ── */}
+      <section className="space-y-3">
+        <div>
+          <h2 className="font-semibold">Pengaturan hadiah</h2>
           <p className="text-xs text-muted-foreground">
-            Peluang tiap hadiah = sisa stoknya ÷ total sisa stok. Isi jumlah yang boleh keluar; stok berkurang
-            otomatis tiap ada yang menang. Kalau semua stok 0, spin ditolak &quot;hadiah habis&quot;.
+            Sama seperti Merdeka Game: &quot;Menangkan berikutnya&quot; menang di atas segalanya, selebihnya diundi
+            berdasarkan bobot. Stok membatasi total yang keluar. Pajangan = roda berhenti di situ tapi pembeli
+            diberi tahu hadiahnya sudah diambil (kodenya terpakai tanpa hadiah). Beda dengan Merdeka: hadiah yang
+            stoknya habis / di luar jadwal tidak ikut diundi, supaya kode pembeli tidak hangus percuma.
           </p>
+          {ov && !ringkas.adaNyata && (
+            <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+              Belum ada hadiah yang bisa dimenangkan (stok 0 / di luar jadwal / semua pajangan). Saat ini setiap spin
+              ditolak &quot;hadiah habis&quot; dan kode pembeli tidak terpakai.
+            </p>
+          )}
         </div>
-        <table className="w-full text-sm">
-          <thead className="border-b bg-muted/40">
-            <tr>
-              {['Hadiah', 'Sudah keluar', 'Sisa stok', 'Peluang saat ini', 'Aktif'].map((h) => (
-                <th key={h} className="whitespace-nowrap px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {(ov?.prizes ?? []).map((p) => {
-              const berubah = stokEdit[p.id] !== String(p.stock);
-              return (
-                <tr key={p.id} className="border-b last:border-0">
-                  <td className="px-4 py-2.5">
-                    <div className="font-semibold">{p.label}</div>
-                    <div className="text-xs text-muted-foreground">{p.type === 'FLASH_POINT' ? 'Flash Point, otomatis masuk saldo' : 'Barang, diserahkan CS'}</div>
-                  </td>
-                  <td className="px-4 py-2.5 tabular-nums">{p.awarded}</td>
-                  <td className="px-4 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <Input type="number" min={0} value={stokEdit[p.id] ?? ''} className="w-28"
-                        onChange={(e) => setStokEdit((s) => ({ ...s, [p.id]: e.target.value }))}
-                        onKeyDown={(e) => { if (e.key === 'Enter') simpanStok(p.id); }} />
-                      {berubah && (
-                        <Button size="sm" disabled={menyimpan === p.id} onClick={() => simpanStok(p.id)}>Simpan</Button>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-2.5 tabular-nums text-muted-foreground">
-                    {p.isActive && ringkas.sisa ? `${((p.stock / ringkas.sisa) * 100).toFixed(1)}%` : '-'}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <Switch checked={p.isActive} disabled={menyimpan === p.id} onCheckedChange={(v) => ubahHadiahAktif(p.id, v)} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        {(ov?.prizes ?? []).map((p) => (
+          <BarisHadiah
+            key={p.id}
+            hadiah={p}
+            peluang={ringkas.peluang(p)}
+            bisaMenang={ringkas.bisaMenang(p)}
+            menyimpan={menyimpan === p.id}
+            onSimpan={(payload) => simpanHadiah(p.id, payload)}
+          />
+        ))}
       </section>
 
       {/* ── Kode ── */}
@@ -355,7 +331,10 @@ export default function MasterSpinPage() {
                   </td>
                   <td className="px-3 py-2.5">
                     {c.label ?? <span className="text-muted-foreground">-</span>}
-                    {c.status === 'USED' && !c.pointValue && (
+                    {c.outcome === 'already_won' && (
+                      <div className="text-xs text-slate-500">Pajangan, tidak dapat hadiah</div>
+                    )}
+                    {c.status === 'USED' && c.outcome !== 'already_won' && !c.pointValue && (
                       <div className={cn('text-xs', c.fulfilledAt ? 'text-emerald-700' : 'text-amber-700')}>
                         {c.fulfilledAt ? `Diserahkan ${waktu(c.fulfilledAt)}` : 'Belum diserahkan'}
                       </div>
@@ -363,7 +342,7 @@ export default function MasterSpinPage() {
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted-foreground">{waktu(c.usedAt)}</td>
                   <td className="px-3 py-2.5 text-right">
-                    {c.status === 'USED' && !c.pointValue && (
+                    {c.status === 'USED' && c.outcome !== 'already_won' && !c.pointValue && (
                       <Button size="sm" variant="outline" disabled={menyimpan === c.id} onClick={() => tandaiDiserahkan(c)}>
                         <PackageCheck className="mr-1.5 h-4 w-4" /> {c.fulfilledAt ? 'Batalkan' : 'Tandai diserahkan'}
                       </Button>
@@ -414,5 +393,110 @@ function KartuAngka({
       <div className="mt-1.5 text-2xl font-bold tabular-nums">{nilai}</div>
       <div className="text-xs text-muted-foreground">{catatan}</div>
     </div>
+  );
+}
+
+/**
+ * Satu kartu hadiah — disalin dari BarisHadiah Merdeka Game (dashboard/game).
+ * Isian angka & tanggal dikirim saat Simpan; sakelar langsung dikirim.
+ */
+function BarisHadiah({
+  hadiah, peluang, bisaMenang, menyimpan, onSimpan,
+}: {
+  hadiah: SpinPrize;
+  peluang: number;
+  bisaMenang: boolean;
+  menyimpan: boolean;
+  onSimpan: (payload: UpdateSpinPrizePayload) => void;
+}) {
+  const [bobot, setBobot] = useState(String(hadiah.weight));
+  const [stok, setStok] = useState(String(hadiah.stock));
+  const [dari, setDari] = useState(keInputWib(hadiah.winnableFrom));
+  const [sampai, setSampai] = useState(keInputWib(hadiah.winnableUntil));
+
+  useEffect(() => {
+    setBobot(String(hadiah.weight));
+    setStok(String(hadiah.stock));
+    setDari(keInputWib(hadiah.winnableFrom));
+    setSampai(keInputWib(hadiah.winnableUntil));
+  }, [hadiah]);
+
+  return (
+    <div className="rounded-xl border bg-card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline">{hadiah.type === 'FLASH_POINT' ? 'Flash Point' : 'Barang'}</Badge>
+            {hadiah.isGimmick ? (
+              <Badge variant="secondary" className="bg-slate-100 text-slate-600">Pajangan</Badge>
+            ) : (
+              <Badge variant="secondary" className={bisaMenang ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}>
+                {bisaMenang ? 'Bisa dimenangkan' : hadiah.stock <= 0 ? 'Habis' : 'Di luar jadwal'}
+              </Badge>
+            )}
+          </div>
+          <div className="mt-1 font-medium">{hadiah.label}</div>
+          <div className="text-xs text-muted-foreground">
+            Peluang {peluang.toFixed(1)}% &middot; sudah dimenangkan {hadiah.awarded}x
+            {hadiah.missed > 0 && <> &middot; mendarat sbg pajangan {hadiah.missed}x</>}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <Sakelar label="Aktif" nilai={hadiah.isActive} onUbah={(v) => onSimpan({ isActive: v })} />
+          <Sakelar label="Pajangan" nilai={hadiah.isGimmick} onUbah={(v) => onSimpan({ isGimmick: v })} />
+          <Sakelar label="Menangkan berikutnya" nilai={hadiah.forceNextWin} onUbah={(v) => onSimpan({ forceNextWin: v })} />
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Isian label="Bobot undian" nilai={bobot} onUbah={setBobot} tipe="number" />
+        <Isian label="Sisa stok" nilai={stok} onUbah={setStok} tipe="number" />
+        <Isian label="Bisa menang dari (WIB)" nilai={dari} onUbah={setDari} tipe="datetime-local" />
+        <Isian label="Sampai (WIB)" nilai={sampai} onUbah={setSampai} tipe="datetime-local" />
+        <div className="flex items-end">
+          <Button
+            size="sm"
+            disabled={menyimpan}
+            onClick={() =>
+              onSimpan({
+                weight: Number(bobot),
+                stock: Number(stok),
+                winnableFrom: dariInputWib(dari),
+                winnableUntil: dariInputWib(sampai),
+              })
+            }
+          >
+            {menyimpan && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}
+            Simpan
+          </Button>
+        </div>
+      </div>
+
+      {hadiah.forceNextWin && (
+        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          Spin berikutnya dipastikan mendapat hadiah ini (selama masih ada stok &amp; di dalam jadwal).
+          Sakelarnya mati sendiri begitu terpakai.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Sakelar({ label, nilai, onUbah }: { label: string; nilai: boolean; onUbah: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-2 text-xs font-medium">
+      <Switch checked={nilai} onCheckedChange={onUbah} />
+      {label}
+    </label>
+  );
+}
+
+function Isian({ label, nilai, onUbah, tipe }: { label: string; nilai: string; onUbah: (v: string) => void; tipe: string }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-medium text-muted-foreground">{label}</span>
+      <Input type={tipe} value={nilai} onChange={(e) => onUbah(e.target.value)} />
+    </label>
   );
 }
