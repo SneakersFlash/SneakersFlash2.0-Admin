@@ -106,6 +106,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { title: 'Pesanan', href: '/dashboard/orders', icon: 'shopping-cart', badge: 'pendingOrders' },
       { title: 'Pembayaran', href: '/dashboard/payments', icon: 'credit-card' },
+      { title: 'Verifikasi QRIS ShopeePay', href: '/dashboard/manual-qris', icon: 'qr-code' },
       { title: 'Logistik', href: '/dashboard/logistics', icon: 'truck' },
     ]
   },
