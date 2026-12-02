@@ -418,12 +418,15 @@ function BarisHadiah({
   const [stok, setStok] = useState(String(hadiah.stock));
   const [dari, setDari] = useState(keInputWib(hadiah.winnableFrom));
   const [sampai, setSampai] = useState(keInputWib(hadiah.winnableUntil));
+  const [artikel, setArtikel] = useState((hadiah.redeemSkus ?? []).join(', '));
+  const tebus = hadiah.type === 'REDEEM';
 
   useEffect(() => {
     setBobot(String(hadiah.weight));
     setStok(String(hadiah.stock));
     setDari(keInputWib(hadiah.winnableFrom));
     setSampai(keInputWib(hadiah.winnableUntil));
+    setArtikel((hadiah.redeemSkus ?? []).join(', '));
   }, [hadiah]);
 
   return (
@@ -431,7 +434,9 @@ function BarisHadiah({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">{hadiah.type === 'FLASH_POINT' ? 'Flash Point' : 'Barang'}</Badge>
+            <Badge variant="outline">
+              {hadiah.type === 'FLASH_POINT' ? 'Flash Point' : hadiah.type === 'REDEEM' ? 'Tebus' : hadiah.type === 'GIMMICK' ? 'Gimmick' : 'Barang'}
+            </Badge>
             {hadiah.isGimmick ? (
               <Badge variant="secondary" className="bg-slate-100 text-slate-600">Pajangan</Badge>
             ) : (
@@ -469,6 +474,9 @@ function BarisHadiah({
                 stock: Number(stok),
                 winnableFrom: dariInputWib(dari),
                 winnableUntil: dariInputWib(sampai),
+                ...(tebus
+                  ? { redeemSkus: artikel.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean) }
+                  : {}),
               })
             }
           >
@@ -477,6 +485,29 @@ function BarisHadiah({
           </Button>
         </div>
       </div>
+
+      {tebus && (
+        <div className="mt-3">
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">
+              Artikel yang boleh ditebus (SKU parent, pisahkan koma) &middot; harga tebus{' '}
+              {hadiah.redeemPrice ? `Rp${hadiah.redeemPrice.toLocaleString('id-ID')}` : '-'} per pasang
+            </span>
+            <textarea
+              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+              rows={2}
+              placeholder="contoh: MINDBLOWON, 20PCBL"
+              value={artikel}
+              onChange={(e) => setArtikel(e.target.value)}
+            />
+          </label>
+          {(hadiah.redeemSkus ?? []).length === 0 && (
+            <p className="mt-1 text-xs text-red-700">
+              Belum ada artikel: pemenang belum bisa menebus apa pun sampai daftar ini diisi lalu Simpan.
+            </p>
+          )}
+        </div>
+      )}
 
       {hadiah.forceNextWin && (
         <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">

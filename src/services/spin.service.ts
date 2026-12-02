@@ -6,7 +6,7 @@ export type SpinPrize = {
   id: string;
   rewardKey: string;
   label: string;
-  type: 'FLASH_POINT' | 'PHYSICAL' | null;
+  type: 'FLASH_POINT' | 'PHYSICAL' | 'REDEEM' | 'GIMMICK' | null;
   pointValue: number | null;
   stock: number;
   weight: number;
@@ -14,6 +14,9 @@ export type SpinPrize = {
   forceNextWin: boolean;
   winnableFrom: string | null;
   winnableUntil: string | null;
+  /** Hadiah tebus: artikel (sku_parent) yang boleh ditebus. */
+  redeemSkus?: string[];
+  redeemPrice?: number | null;
   isActive: boolean;
   /** Sudah dimenangkan (hadiah nyata). */
   awarded: number;
@@ -29,6 +32,7 @@ export type UpdateSpinPrizePayload = Partial<{
   forceNextWin: boolean;
   winnableFrom: string | null;
   winnableUntil: string | null;
+  redeemSkus: string[];
 }>;
 
 export type SpinOverview = {
