@@ -15,7 +15,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import {
-  pickYourBoxService, type PybDay, type PybOverview, type PybPlay, type PybPrize, type UpdatePybPrizePayload,
+  pickYourBoxService, type PybAllocationDay, type PybDay, type PybRewardKey, type PybOverview, type PybPlay, type PybPrize, type UpdatePybPrizePayload,
 } from '@/services/pick-your-box.service';
 
 const SEMUA = '__semua__';
@@ -97,7 +97,6 @@ export default function PickYourBoxPage() {
   const [selesai, setSelesai] = useState('');
   const [cari, setCari] = useState('');
   const [hasil, setHasil] = useState(SEMUA);
-  const [kuotaMassal, setKuotaMassal] = useState('');
 
   const muat = useCallback(async () => {
     setMemuat(true);
@@ -120,6 +119,7 @@ export default function PickYourBoxPage() {
 
   const hari = useMemo(() => daftarHari(ov), [ov]);
   const hariIni = hari.find((d) => d.date === ov?.today);
+  const alokasiHariIni = ov?.allocation.find((d) => d.date === ov.today);
 
   const ringkas = useMemo(() => {
     const prizes = ov?.prizes ?? [];
@@ -175,31 +175,14 @@ export default function PickYourBoxPage() {
     void jalankan('campaign', () => pickYourBoxService.updateCampaign(patch), 'Pengaturan campaign disimpan');
   }
 
-  const bacaKuota = (nilai: string): number | null | undefined => {
-    const v = nilai.trim();
-    const quota = v === '' ? null : Number(v);
-    if (quota !== null && (!Number.isInteger(quota) || quota < 0)) {
-      toast.error('Kuota harus bilangan bulat ≥ 0 (kosong = tanpa batas)');
-      return undefined;
+  function simpanAlokasi(date: string, ubah: [PybRewardKey, number][]) {
+    if (ubah.some(([, n]) => !Number.isInteger(n) || n < 0)) {
+      toast.error('Alokasi harus bilangan bulat ≥ 0');
+      return;
     }
-    return quota;
-  };
-
-  function simpanKuota(date: string, nilai: string) {
-    const quota = bacaKuota(nilai);
-    if (quota === undefined) return;
-    void jalankan(`kuota-${date}`, () => pickYourBoxService.setQuota(date, quota), `Kuota ${tanggal(date)} disimpan`);
-  }
-
-  function isiSemuaKuota() {
-    const quota = bacaKuota(kuotaMassal);
-    if (quota === undefined) return;
-    const target = hari.filter((d) => !ov?.today || d.date >= ov.today);
-    if (!target.length) return;
-    if (!window.confirm(`Set kuota ${quota ?? 'tanpa batas'} untuk ${target.length} hari (hari ini & seterusnya)?`)) return;
-    void jalankan('kuota-semua', async () => {
-      for (const d of target) await pickYourBoxService.setQuota(d.date, quota);
-    }, 'Kuota semua hari disimpan');
+    void jalankan(`alokasi-${date}`, async () => {
+      for (const [k, n] of ubah) await pickYourBoxService.setAllocation(date, k, n);
+    }, `Alokasi ${tanggal(date)} disimpan`);
   }
 
   function tandaiDiserahkan(c: PybPlay) {
@@ -242,7 +225,7 @@ export default function PickYourBoxPage() {
         <KartuAngka ikon={<CheckCircle2 className="h-4 w-4" />} judul="Menang hadiah" nilai={ringkas.menang.toLocaleString('id-ID')}
           catatan={`${ringkas.barangBelum} hadiah barang belum diserahkan`} />
         <KartuAngka ikon={<Gift className="h-4 w-4" />} judul="Sisa stok hadiah" nilai={ringkas.sisa.toLocaleString('id-ID')}
-          catatan={hariIni?.left != null ? `Kuota hari ini sisa ${hariIni.left} dari ${hariIni.quota}` : 'Hari ini tanpa batas kuota'} />
+          catatan={alokasiHariIni ? `Hari ini tersedia ${jumlah(alokasiHariIni.available) - jumlah(alokasiHariIni.issued)} hadiah (termasuk carry over)` : hariIni?.left != null ? `Kuota hari ini sisa ${hariIni.left} dari ${hariIni.quota}` : 'Hari ini tanpa batas kuota'} />
         <KartuAngka ikon={<Coins className="h-4 w-4" />} judul="Flash Point keluar" nilai={rupiah(ringkas.fpKeluar)}
           catatan="Total dari semua pemenang Flash Point" />
       </div>
@@ -287,43 +270,45 @@ export default function PickYourBoxPage() {
         <p className="mt-2 text-xs text-muted-foreground">Tanggal di halaman (hero, S&amp;K, info strip) otomatis ikut jadwal ini (maks. ±1 menit).</p>
       </section>
 
-      {/* ── Kuota harian ── */}
+      {/* ── Alokasi hadiah harian ── */}
       <section className="rounded-xl border bg-card p-4">
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 font-semibold"><CalendarDays className="h-4 w-4" /> Kuota hadiah harian</h2>
-            <p className="max-w-3xl text-xs text-muted-foreground">
-              Batas hadiah (selain NOT THIS TIME) yang boleh keluar per hari WIB, tampil ke pembeli sebagai
-              &quot;Rewards Left Today&quot;. Kalau habis, pembeli melihat &quot;Hadiah hari ini sudah habis&quot; dan
-              kesempatannya tetap tersimpan untuk besok. Kosong = tanpa batas.
-            </p>
-          </div>
-          <div className="flex items-end gap-2">
-            <label className="text-xs font-medium text-muted-foreground">
-              Isi semua hari (hari ini dst.)
-              <Input type="number" min={0} value={kuotaMassal} onChange={(e) => setKuotaMassal(e.target.value)} className="mt-1 w-32" placeholder="mis. 20" />
-            </label>
-            <Button variant="outline" disabled={!hari.length || menyimpan === 'kuota-semua'} onClick={isiSemuaKuota}>
-              {menyimpan === 'kuota-semua' && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />} Terapkan
-            </Button>
-          </div>
+        <div className="mb-3">
+          <h2 className="flex items-center gap-2 font-semibold"><CalendarDays className="h-4 w-4" /> Alokasi hadiah harian (carry over)</h2>
+          <p className="max-w-3xl text-xs text-muted-foreground">
+            Angka di kotak = kuota baru hari itu per jenis hadiah. Yang bisa keluar = kuota baru + sisa hari sebelumnya
+            (carry over); kuota hari depan tidak bisa dipakai duluan. Tidak ada zonk: setiap main pasti dapat hadiah
+            selama masih ada sisa. Kalau semua habis, pembeli melihat &quot;Hadiah hari ini sudah habis&quot; dan
+            kesempatannya tetap tersimpan untuk besok. Di bawah kotak: <b>keluar / tersedia</b> hari itu.
+          </p>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[820px] text-sm">
             <thead className="border-b bg-muted/40">
               <tr>
-                {['Tanggal', 'Kuota', 'Hadiah keluar', 'NOT THIS TIME', 'Sisa', ''].map((h, i) => (
+                {['Tanggal', ...(ov?.allocationKeys ?? []).map((k) => labelHadiah(ov, k)), 'Total', ''].map((h, i) => (
                   <th key={i} className="whitespace-nowrap px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {hari.map((d) => (
-                <BarisKuota key={d.date} hari={d} hariIni={d.date === ov?.today} menyimpan={menyimpan === `kuota-${d.date}`}
-                  onSimpan={(v) => simpanKuota(d.date, v)} />
+              {(ov?.allocation ?? []).map((d) => (
+                <BarisAlokasi key={d.date} hari={d} kunci={ov?.allocationKeys ?? []} hariIni={d.date === ov?.today}
+                  menyimpan={menyimpan === `alokasi-${d.date}`} onSimpan={(ubah) => simpanAlokasi(d.date, ubah)} />
               ))}
-              {!hari.length && (
-                <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">Isi jadwal campaign dulu.</td></tr>
+              {!!ov?.allocation.length && (
+                <tr className="border-t bg-muted/30 font-semibold">
+                  <td className="px-3 py-2">TOTAL</td>
+                  {ov.allocationKeys.map((k) => {
+                    const rencana = ov.allocation.reduce((n, d) => n + (d.planned[k] ?? 0), 0);
+                    const keluar = ov.allocation.reduce((n, d) => n + (d.issued[k] ?? 0), 0);
+                    return <td key={k} className="px-3 py-2 tabular-nums">{rencana}<div className="text-xs font-normal text-muted-foreground">keluar {keluar}</div></td>;
+                  })}
+                  <td className="px-3 py-2 tabular-nums">{ov.allocation.reduce((n, d) => n + jumlah(d.planned), 0)}</td>
+                  <td />
+                </tr>
+              )}
+              {!ov?.allocation.length && (
+                <tr><td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">Belum ada alokasi harian.</td></tr>
               )}
             </tbody>
           </table>
@@ -335,10 +320,9 @@ export default function PickYourBoxPage() {
         <div>
           <h2 className="font-semibold">Pengaturan hadiah</h2>
           <p className="max-w-3xl text-xs text-muted-foreground">
-            Sama seperti Master Spin: &quot;Menangkan berikutnya&quot; menang di atas segalanya, selebihnya diundi
-            berdasarkan bobot. Stok membatasi total yang keluar; hadiah yang stoknya habis / di luar jadwal tidak ikut
-            diundi. NOT THIS TIME hanya punya bobot: makin besar bobotnya, makin sering pembeli tidak dapat hadiah
-            (bobot 0 = setiap main pasti dapat hadiah selama stok &amp; kuota ada).
+            &quot;Menangkan berikutnya&quot; menang di atas segalanya (selama jenis itu masih ada sisa alokasi hari ini).
+            Selebihnya diundi dari sisa alokasi hari ini: peluang tiap jenis = sisa alokasinya × bobot (bobot 1 = murni
+            ikut sisa). Stok membatasi total yang keluar. NOT THIS TIME (zonk) tidak dipakai selama alokasi harian aktif.
           </p>
           {ov && !ringkas.adaNyata && (
             <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
@@ -472,30 +456,44 @@ function KartuAngka({
   );
 }
 
-function BarisKuota({
-  hari, hariIni, menyimpan, onSimpan,
+const jumlah = (r: Record<string, number>) => Object.values(r).reduce((n, v) => n + v, 0);
+const labelHadiah = (ov: PybOverview | null, k: string) =>
+  ov?.prizes.find((p) => p.rewardKey === k)?.label?.replace('FLASH POINT', 'FP') ?? k;
+
+function BarisAlokasi({
+  hari, kunci, hariIni, menyimpan, onSimpan,
 }: {
-  hari: PybDay;
+  hari: PybAllocationDay;
+  kunci: PybRewardKey[];
   hariIni: boolean;
   menyimpan: boolean;
-  onSimpan: (v: string) => void;
+  onSimpan: (ubah: [PybRewardKey, number][]) => void;
 }) {
-  const asal = hari.quota == null ? '' : String(hari.quota);
-  const [nilai, setNilai] = useState(asal);
+  const asal = useMemo(() => Object.fromEntries(kunci.map((k) => [k, String(hari.planned[k] ?? 0)])), [hari, kunci]);
+  const [nilai, setNilai] = useState<Record<string, string>>(asal);
   useEffect(() => setNilai(asal), [asal]);
+  const ubah = kunci.filter((k) => nilai[k]?.trim() !== asal[k]);
   return (
     <tr className={cn('border-b last:border-0', hariIni && 'bg-amber-50/60')}>
       <td className="whitespace-nowrap px-3 py-2">
         {tanggal(hari.date)} {hariIni && <Badge variant="secondary" className="ml-1">Hari ini</Badge>}
       </td>
-      <td className="px-3 py-2">
-        <Input type="number" min={0} value={nilai} onChange={(e) => setNilai(e.target.value)} placeholder="tanpa batas" className="h-8 w-32" />
+      {kunci.map((k) => (
+        <td key={k} className="px-3 py-2">
+          <Input type="number" min={0} value={nilai[k] ?? ''} onChange={(e) => setNilai((v) => ({ ...v, [k]: e.target.value }))} className="h-8 w-20" />
+          <div className={cn('mt-1 text-xs tabular-nums text-muted-foreground',
+            hariIni && hari.available[k] - hari.issued[k] === 0 && 'font-semibold text-red-700')}>
+            {hari.issued[k] ?? 0} / {hari.available[k] ?? 0}
+          </div>
+        </td>
+      ))}
+      <td className="px-3 py-2 tabular-nums">
+        {jumlah(hari.planned)}
+        <div className="text-xs text-muted-foreground">{jumlah(hari.issued)} / {jumlah(hari.available)}</div>
       </td>
-      <td className="px-3 py-2 tabular-nums">{hari.won}</td>
-      <td className="px-3 py-2 tabular-nums text-muted-foreground">{hari.none}</td>
-      <td className={cn('px-3 py-2 tabular-nums', hari.left === 0 && 'font-semibold text-red-700')}>{hari.left ?? '∞'}</td>
       <td className="px-3 py-2 text-right">
-        <Button size="sm" variant="outline" disabled={nilai.trim() === asal || menyimpan} onClick={() => onSimpan(nilai)}>
+        <Button size="sm" variant="outline" disabled={!ubah.length || menyimpan}
+          onClick={() => onSimpan(ubah.map((k) => [k, Number(nilai[k])]))}>
           {menyimpan && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />} Simpan
         </Button>
       </td>

@@ -29,6 +29,20 @@ export type PybDay = {
   left: number | null;
 };
 
+/** Alokasi harian per jenis hadiah (carry over), seperti sheet alokasi. */
+export type PybAllocationDay = {
+  /** YYYY-MM-DD (WIB) */
+  date: string;
+  /** Kuota baru hari itu. */
+  planned: Record<string, number>;
+  /** Hadiah yang benar-benar keluar hari itu. */
+  issued: Record<string, number>;
+  /** Kuota baru + sisa hari sebelumnya. */
+  available: Record<string, number>;
+  /** Sisa yang dibawa ke hari berikutnya. */
+  carryOut: Record<string, number>;
+};
+
 export type PybOverview = {
   campaign: {
     slug: string;
@@ -43,6 +57,8 @@ export type PybOverview = {
   pendingChances: number;
   prizes: PybPrize[];
   days: PybDay[];
+  allocationKeys: PybRewardKey[];
+  allocation: PybAllocationDay[];
 };
 
 export type PybPlay = {
@@ -87,6 +103,9 @@ export const pickYourBoxService = {
   /** quota null = hapus batas hari itu. */
   async setQuota(date: string, quota: number | null) {
     await api.put('/admin/pick-your-box/quotas', { date, quota });
+  },
+  async setAllocation(date: string, rewardKey: PybRewardKey, quota: number) {
+    await api.put('/admin/pick-your-box/allocations', { date, rewardKey, quota });
   },
   async toggleFulfilled(id: string, note?: string) {
     await api.post(`/admin/pick-your-box/plays/${id}/fulfill`, { note });
