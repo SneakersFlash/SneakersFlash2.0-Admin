@@ -122,6 +122,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { title: 'Price Drop', href: '/dashboard/price-drops', icon: 'trending-down' },
       { title: 'Merdeka Game', href: '/dashboard/game', icon: 'gamepad' },
       { title: 'Master Spin (One More Thing)', href: '/dashboard/spin', icon: 'disc' },
+      { title: 'Pick Your Box (Flash Day)', href: '/dashboard/pick-your-box', icon: 'gift' },
       { title: 'Tracking KOL / UTM', href: '/dashboard/attribution', icon: 'link' },
     ]
   },
