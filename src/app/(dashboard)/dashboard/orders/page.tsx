@@ -17,7 +17,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { ORDER_STATUS_CONFIG } from '@/lib/constants';
+import { ORDER_STATUS_CONFIG, orderStatusConfig } from '@/lib/constants';
 import type { Order, OrderChannel, OrderStatus } from '@/types/order.types';
 import OrderDetailModal from '@/components/module/order/OrderDetailModal';
 import PlatformBadge from '@/components/shared/PlatformBadge';
@@ -333,7 +333,7 @@ export default function OrdersPage() {
                 <tr><td colSpan={7} className="px-6 py-8 text-center text-gray-500">Tidak ada pesanan ditemukan.</td></tr>
               ) : (
                 orders.map((order) => {
-                  const statusConf = ORDER_STATUS_CONFIG[order.status as OrderStatus];
+                  const statusConf = orderStatusConfig(order);
                   return (
                     <tr key={order.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="px-6 py-4 space-y-1">

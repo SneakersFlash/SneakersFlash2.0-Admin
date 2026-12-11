@@ -21,6 +21,25 @@ export const ORDER_STATUS_CONFIG: Record<
   returned: { label: 'Diretur', color: 'text-purple-700', bgColor: 'bg-purple-100', icon: 'refresh-cw' },
 };
 
+// QRIS manual: bukti bayar masuk (atau ditandai admin) → status order tetap
+// waiting_payment, tapi payment_status = awaiting_verification. Tampilkan sebagai
+// "Sedang Verifikasi" supaya tidak dikira belum bayar.
+export const ORDER_VERIFYING_CONFIG = {
+  label: 'Sedang Verifikasi',
+  color: 'text-sky-700',
+  bgColor: 'bg-sky-100',
+  icon: 'clock',
+};
+
+export function orderStatusConfig(order: { status: string; paymentStatus?: string | null }) {
+  if (
+    order.paymentStatus === 'awaiting_verification' &&
+    (order.status === 'pending' || order.status === 'waiting_payment')
+  )
+    return ORDER_VERIFYING_CONFIG;
+  return ORDER_STATUS_CONFIG[order.status as OrderStatus];
+}
+
 // ─── Payment Status Config ────────────────────────────────────────────────────
 
 export const PAYMENT_STATUS_CONFIG: Record<

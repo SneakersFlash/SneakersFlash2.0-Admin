@@ -166,6 +166,11 @@ export default function ManualQrisPage() {
                     Diunggah {waktu(o.paymentProofAt)} <ExternalLink className="h-3 w-3" />
                   </p>
                 </a>
+              ) : o.paymentStatus === 'awaiting_verification' ? (
+                <p className="text-xs text-sky-700 bg-sky-50 rounded-lg p-3">
+                  Sedang diverifikasi (ditandai manual, tanpa foto bukti). Tidak batal otomatis —
+                  cocokkan dengan mutasi ShopeePay Merchant lalu Terima / Tolak.
+                </p>
               ) : (
                 <p className="text-xs text-amber-700 bg-amber-50 rounded-lg p-3">
                   Belum ada bukti. Batal otomatis {waktu(o.paymentExpiresAt)} kecuali bukti diunggah

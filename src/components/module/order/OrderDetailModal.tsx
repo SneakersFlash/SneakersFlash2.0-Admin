@@ -10,7 +10,7 @@ import { Separator } from '@/components/ui/separator';
 import OrdersService, { LionParcelTrackingResult, type TrackingResult } from '@/services/orders.service';
 import api from '@/lib/api';
 import { getErrorMessage } from '@/lib/api';
-import { ORDER_STATUS_CONFIG } from '@/lib/constants';
+import { ORDER_STATUS_CONFIG, orderStatusConfig } from '@/lib/constants';
 import { getLionStatus, isLionParcelDelivered, isLionParcelProblem, LION_STATUS_CLASSES, LION_JOURNEY_TYPE } from '@/lib/constants/lionParcelStatus';
 import type { Order, OrderStatus } from '@/types/order.types';
 
@@ -192,7 +192,7 @@ export default function OrderDetailModal({ order, isOpen, onClose, onRefresh }: 
 
   if (!order) return null;
 
-  const statusConf = ORDER_STATUS_CONFIG[order.status as OrderStatus];
+  const statusConf = orderStatusConfig(order);
 
   // ── Rincian potongan & biaya ────────────────────────────────────────────────
   // `detail` (GET /orders/:id) ditumpuk di atas data daftar order karena hanya
