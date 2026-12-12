@@ -687,7 +687,16 @@ export default function OrderDetailModal({ order, isOpen, onClose, onRefresh }: 
                 <p className="text-gray-600 flex items-center"><Phone className="w-3 h-3 mr-2"/> {order.user?.phone || order.address?.phone || '-'}</p>
               </div>
             </div>
-            
+
+            {order.bonusNote && (
+              <div>
+                <h4 className="text-sm font-bold text-gray-900 mb-2">🎁 Bonus Gratis (Pick Your Box / Promo)</h4>
+                <div className="bg-amber-50 p-3 rounded-lg text-sm font-medium text-amber-900 border border-amber-200 whitespace-pre-line">
+                  {order.bonusNote}
+                </div>
+              </div>
+            )}
+
             <div>
               <h4 className="text-sm font-bold text-gray-900 mb-2 flex items-center"><MapPin className="w-4 h-4 mr-2"/> Alamat Pengiriman</h4>
               <div className="bg-gray-50 p-3 rounded-lg text-sm text-gray-700 leading-relaxed border border-gray-100">
