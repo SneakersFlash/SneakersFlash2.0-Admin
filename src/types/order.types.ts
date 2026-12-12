@@ -111,7 +111,7 @@ export interface Order {
   /** Hadiah barang spin ONE MORE THING yang wajib ikut dikemas (catatan gudang). */
   bonusNote?: string | null;
   /** Hadiah spin yang ikut dikirim gratis, ditampilkan di rincian barang. */
-  bonusItems?: { code: string; rewardKey: string; label: string; quantity: number; price: number }[];
+  bonusItems?: { code: string; rewardKey: string; label: string; quantity: number; price: number; source?: string }[];
   cancellationSource?: string | null;
   cancelledAt?: string | null;
   voucherCode?: string | null;

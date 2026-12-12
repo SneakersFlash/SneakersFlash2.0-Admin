@@ -758,13 +758,13 @@ export default function OrderDetailModal({ order, isOpen, onClose, onRefresh }: 
                   </div>
                 </div>
               ))}
-              {/* Hadiah spin ONE MORE THING: menyatu dengan barang yang dibeli, wajib ikut dikemas. */}
-              {order.bonusItems?.map((b: { code: string; label: string; quantity: number }) => (
+              {/* Hadiah barang (ONE MORE THING / PICK YOUR BOX!): menyatu dengan barang yang dibeli, wajib ikut dikemas. */}
+              {order.bonusItems?.map((b: { code: string; label: string; quantity: number; source?: string }) => (
                 <div key={b.code} className="flex gap-3 items-center border-b border-gray-200 pb-2 last:border-0 last:pb-0">
                   <div className="w-12 h-12 bg-amber-50 rounded border border-amber-300 flex-shrink-0 flex items-center justify-center text-xl">🎁</div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-900 truncate">{b.label} <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">BONUS GRATIS</span></p>
-                    <p className="text-xs text-gray-500">Hadiah spin ONE MORE THING · kode {b.code} | Qty: {b.quantity}</p>
+                    <p className="text-xs text-gray-500">Hadiah {b.source ?? 'spin ONE MORE THING'} · kode {b.code} | Qty: {b.quantity}</p>
                   </div>
                   <div className="text-sm font-bold text-emerald-700">Gratis</div>
                 </div>
