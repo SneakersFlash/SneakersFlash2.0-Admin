@@ -173,8 +173,8 @@ export default function ManualQrisPage() {
                 </p>
               ) : (
                 <p className="text-xs text-amber-700 bg-amber-50 rounded-lg p-3">
-                  Belum ada bukti. Batal otomatis {waktu(o.paymentExpiresAt)} kecuali bukti diunggah
-                  (atau terima manual kalau dana sudah masuk).
+                  Belum ada bukti (batas bayar {waktu(o.paymentExpiresAt)}). Tidak batal otomatis —
+                  Terima kalau dana sudah masuk di ShopeePay Merchant, atau Tolak untuk membatalkan.
                 </p>
               )}
 
