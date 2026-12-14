@@ -14,7 +14,7 @@ export type OrderStatus =
 export type PaymentMethod =
   | 'bca_va' | 'bni_va' | 'bri_va' | 'mandiri_va' | 'permata_va'
   | 'gopay' | 'shopeepay' | 'qris' | 'akulaku' | 'credit_card'
-  | 'bank_transfer' | 'cod';
+  | 'bank_transfer' | 'cod' | 'qris_manual';
 
 export type PaymentStatus = 
   | 'pending'
@@ -106,6 +106,7 @@ export interface Order {
   };
   paymentMethod: PaymentMethod;
   paymentStatus?: string | null;
+  paymentProofUrl?: string | null;
   paymentExpiresAt?: string | null;
   cancellationReason?: string | null;
   /** Hadiah barang spin ONE MORE THING yang wajib ikut dikemas (catatan gudang). */

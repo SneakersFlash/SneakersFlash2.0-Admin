@@ -17,7 +17,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { ORDER_STATUS_CONFIG, orderStatusConfig } from '@/lib/constants';
+import { ORDER_STATUS_CONFIG, orderStatusConfig, paymentChannel } from '@/lib/constants';
 import type { Order, OrderChannel, OrderStatus } from '@/types/order.types';
 import OrderDetailModal from '@/components/module/order/OrderDetailModal';
 import PlatformBadge from '@/components/shared/PlatformBadge';
@@ -320,6 +320,7 @@ export default function OrdersPage() {
                 <th className="px-6 py-4 font-medium">ID Pesanan & Tanggal</th>
                 <th className="px-6 py-4 font-medium">Pelanggan</th>
                 <th className="px-6 py-4 font-medium">Total Harga</th>
+                <th className="px-6 py-4 font-medium text-center">Pembayaran</th>
                 <th className="px-6 py-4 font-medium text-center">Platform</th>
                 <th className="px-6 py-4 font-medium text-center">Sumber</th>
                 <th className="px-6 py-4 font-medium text-center">Status</th>
@@ -328,9 +329,9 @@ export default function OrdersPage() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {loading ? (
-                <tr><td colSpan={7} className="px-6 py-8 text-center text-gray-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2"/> Memuat pesanan...</td></tr>
+                <tr><td colSpan={8} className="px-6 py-8 text-center text-gray-500"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-2"/> Memuat pesanan...</td></tr>
               ) : orders.length === 0 ? (
-                <tr><td colSpan={7} className="px-6 py-8 text-center text-gray-500">Tidak ada pesanan ditemukan.</td></tr>
+                <tr><td colSpan={8} className="px-6 py-8 text-center text-gray-500">Tidak ada pesanan ditemukan.</td></tr>
               ) : (
                 orders.map((order) => {
                   const statusConf = orderStatusConfig(order);
@@ -351,6 +352,17 @@ export default function OrdersPage() {
                       </td>
                       <td className="px-6 py-4">
                         <div className="font-bold text-emerald-600">Rp {Number(order.total).toLocaleString('id-ID')}</div>
+                      </td>
+                      <td className="px-6 py-4 text-center">
+                        {(() => {
+                          const pc = paymentChannel(order.paymentMethod);
+                          return (
+                            <div className="space-y-1">
+                              <Badge variant="outline" className={`${pc.className} border-none`}>{pc.label}</Badge>
+                              {pc.detail && <div className="text-[11px] text-gray-400">{pc.detail}</div>}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="px-6 py-4 text-center">
                         <PlatformBadge platform={order.storefront} />

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import OrdersService, { LionParcelTrackingResult, type TrackingResult } from '@/services/orders.service';
 import api from '@/lib/api';
+import { manualQrisService } from '@/services/manual-qris.service';
 import { getErrorMessage } from '@/lib/api';
 import { ORDER_STATUS_CONFIG, orderStatusConfig } from '@/lib/constants';
 import { getLionStatus, isLionParcelDelivered, isLionParcelProblem, LION_STATUS_CLASSES, LION_JOURNEY_TYPE } from '@/lib/constants/lionParcelStatus';
@@ -116,6 +117,7 @@ const PAYMENT_LABELS: Record<string, string> = {
   credit_card: 'Kartu Kredit / Debit',
   bank_transfer: 'Transfer Bank',
   cod: 'COD',
+  qris_manual: 'QRIS Manual — ShopeePay (bukan Midtrans)',
 };
 
 const CANCELLATION_SOURCE_LABELS: Record<string, string> = {
@@ -230,6 +232,42 @@ export default function OrderDetailModal({ order, isOpen, onClose, onRefresh }: 
       ? `${Number(v.discountValue)}%${v.maxDiscountAmount ? ` · maks ${rp(v.maxDiscountAmount)}` : ''}`
       : `potongan tetap ${rp(v.discountValue)}`
     : null;
+
+  // QRIS manual (ShopeePay Merchant) tidak lewat Midtrans, jadi tidak pernah
+  // jadi `paid` sendiri. Admin cocokkan mutasi ShopeePay lalu Terima/Tolak.
+  const isManualQrisUnpaid =
+    order.paymentMethod === 'qris_manual' && ['pending', 'waiting_payment'].includes(order.status);
+
+  const handleApproveManualQris = async () => {
+    if (!confirm(`Terima pembayaran QRIS ShopeePay ${order.orderNumber}?\n\nPastikan dana sudah masuk di ShopeePay Merchant.`)) return;
+    try {
+      setIsProcessing(true);
+      await manualQrisService.approve(String(order.id));
+      toast.success(`${order.orderNumber} diterima, status jadi Dibayar.`);
+      onRefresh();
+      onClose();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleRejectManualQris = async () => {
+    const reason = prompt(`Tolak pembayaran ${order.orderNumber}? Order akan dibatalkan.\n\nAlasan:`, 'Pembayaran QRIS tidak ditemukan');
+    if (reason === null) return;
+    try {
+      setIsProcessing(true);
+      await manualQrisService.reject(String(order.id), reason);
+      toast.success(`${order.orderNumber} ditolak, order dibatalkan.`);
+      onRefresh();
+      onClose();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setIsProcessing(false);
+    }
+  };
 
   const handleUpdateStatus = async (newStatus: OrderStatus) => {
     const isLionParcelOrder = order.shippingProvider === 'LION_PARCEL';
@@ -911,6 +949,28 @@ export default function OrderDetailModal({ order, isOpen, onClose, onRefresh }: 
         {/* ── Area Aksi Status ─────────────────────── */}
         <div className="border-t pt-4 space-y-4">
           
+          {/* QRIS MANUAL (ShopeePay) BELUM DIVERIFIKASI -> PAID */}
+          {isManualQrisUnpaid && (
+            <div className="bg-orange-50 p-4 rounded-lg border border-orange-200 flex flex-col gap-3">
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-orange-900">Pembayaran QRIS manual (ShopeePay)</p>
+                <p className="text-xs text-orange-800">
+                  Bukan Midtrans — cek mutasi di ShopeePay Merchant. Kalau dana sudah masuk, Terima
+                  (walau pembeli belum unggah bukti); setelah itu lanjut Proses seperti biasa.
+                </p>
+                {order.paymentProofUrl ? (
+                  <a href={order.paymentProofUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-orange-900 underline">Lihat bukti bayar</a>
+                ) : (
+                  <p className="text-xs text-orange-700">Pembeli belum unggah bukti bayar.</p>
+                )}
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" className="text-red-600 hover:text-red-700 hover:bg-red-50" onClick={handleRejectManualQris} disabled={isProcessing}>Tolak</Button>
+                <Button onClick={handleApproveManualQris} disabled={isProcessing} className="bg-orange-600 hover:bg-orange-700">Terima Pembayaran</Button>
+              </div>
+            </div>
+          )}
+
           {/* PAID -> PROCESSING */}
           {order.status === 'paid' && (
             <div className="flex justify-end gap-2">

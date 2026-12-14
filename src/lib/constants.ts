@@ -162,3 +162,15 @@ export const NAV_GROUPS: NavGroup[] = [
 export const LOW_STOCK_THRESHOLD = 5;
 export const DEFAULT_PAGE_SIZE = 20;
 export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
+
+// Jalur pembayaran: QRIS manual dibayar ke QRIS toko via ShopeePay Merchant
+// (dicek admin), selain itu lewat Midtrans (lunas otomatis via webhook).
+export function paymentChannel(method?: string | null): {
+  label: string; detail: string | null; className: string;
+} {
+  if (!method) return { label: '-', detail: null, className: 'bg-gray-100 text-gray-500' };
+  if (method === 'qris_manual')
+    return { label: 'ShopeePay', detail: 'QRIS manual', className: 'bg-orange-100 text-orange-700' };
+  if (method === 'cod') return { label: 'COD', detail: null, className: 'bg-gray-100 text-gray-700' };
+  return { label: 'Midtrans', detail: method, className: 'bg-blue-100 text-blue-700' };
+}
